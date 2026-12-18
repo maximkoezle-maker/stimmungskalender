@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Stimmungskalender – Täglicher Stimmungsverlauf & Analyse</title>
+  <meta name="description" content="Dein persönlicher Stimmungskalender für das Handy: Trage täglich deine Stimmung von 1 bis 10 ein, entdecke Muster in interaktiven Diagrammen und lasse dich täglich erinnern." />
+  <meta name="theme-color" content="#F7F5F0" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Stimmung" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-left">
+        <p class="header-eyebrow" id="headerDateLabel">Heute</p>
+        <h1 class="header-title" id="headerTitle">Stimmungskalender</h1>
+      </div>
+      <div class="header-actions">
+        <div class="streak-pill" id="streakPill" title="Aktuelle Serie in Tagen">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2c.5 4-2.5 6.5-2.5 9.5a4.5 4.5 0 0 0 9 0c0-2.5-1.4-4.7-3-6.5.2 2-.8 3-2 3.2C14.8 6.2 14.3 3.6 12 2z"/>
+          </svg>
+          <span id="streakCount">0</span>
+        </div>
+        <button type="button" class="icon-btn" id="themeToggleBtn" aria-label="Farbschema wechseln" title="Hell / Dunkel wechseln">
+          <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Demo Banner (shown only when sample data is active) -->
+    <div class="demo-banner" id="demoBanner" hidden>
+      <span>Beispieldaten aktiv – deine echten Einträge bleiben unberührt.</span>
+      <button type="button" class="text-btn" id="clearDemoBtn">Entfernen</button>
+    </div>
+
+    <!-- Overdue Reminder Banner -->
+    <div class="reminder-banner" id="overdueBanner" hidden>
+      <div class="reminder-banner-text">
+        <strong>Tages-Erinnerung</strong>
+        <span>Du hast deine Stimmung heute noch nicht eingetragen.</span>
+      </div>
+      <button type="button" class="pill-btn-sm" id="overdueJumpBtn">Jetzt eintragen</button>
+    </div>
+
+    <!-- Main Views -->
+    <main class="app-main">
+
+      <!-- VIEW 1: HEUTE (Daily Check-in) -->
+      <section class="view is-active" id="view-today" aria-label="Heutiger Eintrag">
+        <article class="card checkin-card">
+          <div class="checkin-top">
+            <div class="mood-orb" id="todayMoodOrb">
+              <div class="mood-glyph" id="todayMoodGlyph"></div>
+              <span class="mood-score-big" id="todayScoreBig">7</span>
+            </div>
+            <div class="mood-readout">
+              <p class="mood-status-kicker" id="todaySavedBadge">Noch nicht eingetragen</p>
+              <h2 class="mood-label-title" id="todayMoodLabel">Gut</h2>
+              <p class="mood-label-hint" id="todayMoodHint">Ein angenehmer Tag mit guten Momenten.</p>
+            </div>
+          </div>
+
+          <div class="scale-picker" role="radiogroup" aria-label="Stimmung von 1 bis 10 wählen" id="todayScaleGrid"></div>
+
+          <div class="slider-wrap">
+            <span class="slider-end">1</span>
+            <input type="range" min="1" max="10" step="1" value="7" id="todayRange" class="mood-slider" aria-label="Stimmungsregler von 1 bis 10" />
+            <span class="slider-end">10</span>
+          </div>
+
+          <div class="field-group">
+            <div class="field-head">
+              <label class="field-label">Einflussfaktoren <span class="muted">(optional)</span></label>
+              <button type="button" class="text-btn" id="addTagToggleBtn">+ Eigener</button>
+            </div>
+            <div class="tag-cloud" id="todayTagCloud"></div>
+            <form class="inline-tag-form" id="customTagForm" hidden>
+              <input type="text" id="customTagInput" maxlength="28" placeholder="z. B. Lesen, Kaffee, Reise…" autocomplete="off" />
+              <button type="submit" class="pill-btn-sm">Hinzufügen</button>
+            </form>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="todayNote">Notiz zum Tag <span class="muted">(optional)</span></label>
+            <textarea id="todayNote" rows="2" maxlength="500" placeholder="Was hat heute deine Stimmung geprägt?"></textarea>
+          </div>
+
+          <button type="button" class="primary-btn" id="saveTodayBtn">
+            <span id="saveTodayBtnText">Heutige Stimmung speichern</span>
+          </button>
+        </article>
+
+        <!-- 7-Day Recent Strip -->
+        <article class="card week-card">
+          <div class="card-head">
+            <h2 class="card-title">Die letzten 7 Tage</h2>
+            <span class="card-sub">Tippen zum Bearbeiten</span>
+          </div>
+          <div class="week-strip" id="recentWeekStrip"></div>
+        </article>
+
+        <!-- First-time Explorer Prompt (only when user has 0 entries) -->
+        <article class="card onboarding-card" id="emptyDemoCard" hidden>
+          <div class="onboarding-copy">
+            <h2 class="card-title">Diagramme sofort erleben?</h2>
+            <p>Lade optional 65 Tage realistische Beispieldaten, um Kalender, Jahresansicht und alle Analyse-Diagramme direkt auszuprobieren. Du kannst sie jederzeit mit einem Tipp wieder entfernen.</p>
+          </div>
+          <button type="button" class="secondary-btn" id="loadDemoBtn">Mit Beispieldaten ausprobieren</button>
+        </article>
+      </section>
+
+      <!-- VIEW 2: KALENDER -->
+      <section class="view" id="view-calendar" aria-label="Stimmungskalender" hidden>
+        <div class="segment-control" role="tablist" aria-label="Kalenderansicht">
+          <button type="button" class="segment-btn is-active" data-cal-mode="month" role="tab" aria-selected="true">Monat</button>
+          <button type="button" class="segment-btn" data-cal-mode="year" role="tab" aria-selected="false">Jahr in Pixeln</button>
+        </div>
+
+        <!-- Month Calendar -->
+        <div id="calMonthPane">
+          <article class="card calendar-card">
+            <div class="cal-nav">
+              <button type="button" class="icon-btn" id="prevMonthBtn" aria-label="Vorheriger Monat">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <div class="cal-heading">
+                <h2 class="cal-month-title" id="calMonthTitle">Dezember 2026</h2>
+                <button type="button" class="text-btn" id="jumpTodayMonthBtn">Heute</button>
+              </div>
+              <button type="button" class="icon-btn" id="nextMonthBtn" aria-label="Nächster Monat">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
+
+            <div class="cal-weekdays" aria-hidden="true">
+              <span>Mo</span><span>Di</span><span>Mi</span><span>Do</span><span>Fr</span><span>Sa</span><span>So</span>
+            </div>
+            <div class="cal-grid" id="calMonthGrid"></div>
+
+            <div class="month-summary" id="calMonthSummary"></div>
+          </article>
+
+          <article class="card legend-card">
+            <div class="card-head">
+              <h3 class="card-title-sm">Farbskala (1–10)</h3>
+              <span class="card-sub">Tief → Großartig</span>
+            </div>
+            <div class="legend-scale" id="moodLegendScale"></div>
+          </article>
+        </div>
+
+        <!-- Year in Pixels -->
+        <div id="calYearPane" hidden>
+          <article class="card year-card">
+            <div class="cal-nav">
+              <button type="button" class="icon-btn" id="prevYearBtn" aria-label="Vorheriges Jahr">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+              </button>
+              <h2 class="cal-month-title" id="calYearTitle">2026</h2>
+              <button type="button" class="icon-btn" id="nextYearBtn" aria-label="Nächstes Jahr">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
+            <p class="year-hint">Jedes Quadrat steht für einen Tag. Tippe auf einen Tag, um ihn anzusehen oder zu bearbeiten.</p>
+            <div class="year-scroll">
+              <div class="year-pixels" id="yearPixelsGrid"></div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- VIEW 3: ANALYSE -->
+      <section class="view" id="view-analytics" aria-label="Stimmungsanalyse und Diagramme" hidden>
+        <div class="range-pills" role="tablist" aria-label="Analyse-Zeitraum" id="analyticsRangePills">
+          <button type="button" class="range-pill" data-range="7d">7 Tage</button>
+          <button type="button" class="range-pill is-active" data-range="30d">30 Tage</button>
+          <button type="button" class="range-pill" data-range="90d">90 Tage</button>
+          <button type="button" class="range-pill" data-range="year">Jahr</button>
+          <button type="button" class="range-pill" data-range="all">Gesamt</button>
+        </div>
+
+        <!-- Empty Analytics CTA -->
+        <article class="card onboarding-card" id="analyticsEmptyCard" hidden>
+          <div class="onboarding-copy">
+            <h2 class="card-title">Noch keine Daten in diesem Zeitraum</h2>
+            <p>Trage deine Stimmung unter „Heute“ ein oder lade kurz Beispieldaten, um alle Diagramme in Aktion zu sehen.</p>
+          </div>
+          <button type="button" class="secondary-btn" id="analyticsLoadDemoBtn">65 Tage Beispieldaten laden</button>
+        </article>
+
+        <div id="analyticsContent">
+          <!-- Summary Metrics -->
+          <div class="kpi-grid" id="analyticsKpiGrid"></div>
+
+          <!-- Smart Insights -->
+          <article class="card insights-card" id="insightsCard" hidden>
+            <h2 class="card-title">Persönliche Erkenntnisse</h2>
+            <ul class="insights-list" id="insightsList"></ul>
+          </article>
+
+          <!-- 1. Line & Area Trend Chart -->
+          <article class="card chart-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Stimmungsverlauf</h2>
+                <p class="card-sub">Tippe oder fahre über die Kurve für Details</p>
+              </div>
+              <label class="toggle-chip">
+                <input type="checkbox" id="toggleMovingAvg" checked />
+                <span>7-Tage-Trend</span>
+              </label>
+            </div>
+            <div id="trendChartContainer"></div>
+          </article>
+
+          <!-- 2. Distribution 1-10 -->
+          <article class="card chart-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Verteilung (1–10)</h2>
+                <p class="card-sub">Wie häufig jeder Wert aufgetreten ist</p>
+              </div>
+            </div>
+            <div id="distributionChartContainer"></div>
+          </article>
+
+          <!-- 3. Weekday Rhythm -->
+          <article class="card chart-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Wochentags-Rhythmus</h2>
+                <p class="card-sub">Durchschnittliche Stimmung von Montag bis Sonntag</p>
+              </div>
+            </div>
+            <div id="weekdayChartContainer"></div>
+          </article>
+
+          <!-- 4. Monthly Progression -->
+          <article class="card chart-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Monatsvergleich</h2>
+                <p class="card-sub">Durchschnitt pro Monat im Verlauf</p>
+              </div>
+            </div>
+            <div id="monthlyChartContainer"></div>
+          </article>
+
+          <!-- 5. Factor Correlations -->
+          <article class="card chart-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Einflussfaktoren</h2>
+                <p class="card-sub">Abweichung von deinem Durchschnitt pro Faktor</p>
+              </div>
+            </div>
+            <div id="factorsChartContainer"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- VIEW 4: ERINNERUNG & EINSTELLUNGEN -->
+      <section class="view" id="view-settings" aria-label="Erinnerungen und Einstellungen" hidden>
+        <!-- Daily Reminder Card -->
+        <article class="card settings-card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Tägliche Erinnerung</h2>
+              <p class="card-sub">Werde jeden Tag sanft an deinen Check-in erinnert</p>
+            </div>
+            <label class="switch" aria-label="Tägliche Erinnerung aktivieren">
+              <input type="checkbox" id="reminderEnabledToggle" />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <label for="reminderTimeInput" class="setting-label">
+              <strong>Uhrzeit</strong>
+              <span>Wann möchtest du erinnert werden?</span>
+            </label>
+            <input type="time" id="reminderTimeInput" class="time-input" value="20:30" />
+          </div>
+
+          <div class="status-box" id="notifStatusBox"></div>
+
+          <div class="btn-stack">
+            <button type="button" class="primary-btn" id="enablePushBtn">App-Benachrichtigungen erlauben</button>
+            <button type="button" class="secondary-btn" id="testNotifBtn">Test-Benachrichtigung senden</button>
+          </div>
+
+          <hr class="divider" />
+
+          <div class="ics-box">
+            <div>
+              <h3 class="card-title-sm">100 % zuverlässiger Handy-Wecker (iOS & Android)</h3>
+              <p class="setting-help">Da mobile Browser Benachrichtigungen im geschlossenen Zustand manchmal pausieren, kannst du dir mit einem Tipp eine tägliche Kalender-Erinnerung inklusive direktem App-Link speichern.</p>
+            </div>
+            <button type="button" class="secondary-btn" id="downloadIcsBtn">Tägliche Kalender-Erinnerung (.ics) speichern</button>
+          </div>
+        </article>
+
+        <!-- Install on Phone PWA Card -->
+        <article class="card settings-card">
+          <h2 class="card-title">Als App auf dem Handy nutzen</h2>
+          <p class="setting-help">Füge den Stimmungskalender deinem Home-Bildschirm hinzu – er öffnet sich dann im Vollbild wie eine native App und funktioniert auch offline.</p>
+          <button type="button" class="primary-btn" id="installPwaBtn" hidden>App jetzt installieren</button>
+          <div class="install-steps">
+            <div class="install-step">
+              <strong>iPhone (Safari)</strong>
+              <span>Unten auf das Teilen-Symbol tippen → „Zum Home-Bildschirm“ wählen → „Hinzufügen“.</span>
+            </div>
+            <div class="install-step">
+              <strong>Android (Chrome)</strong>
+              <span>Oben rechts auf das Menü (⋮) tippen → „App installieren“ oder „Zum Startbildschirm hinzufügen“.</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Appearance -->
+        <article class="card settings-card">
+          <h2 class="card-title">Darstellung</h2>
+          <div class="segment-control" id="themeSegment" role="radiogroup" aria-label="Farbschema">
+            <button type="button" class="segment-btn" data-theme="light">Hell</button>
+            <button type="button" class="segment-btn" data-theme="dark">Dunkel</button>
+            <button type="button" class="segment-btn is-active" data-theme="system">System</button>
+          </div>
+        </article>
+
+        <!-- Data & Backup -->
+        <article class="card settings-card">
+          <h2 class="card-title">Daten & Privatsphäre</h2>
+          <p class="setting-help">Alle Stimmungseinträge werden ausschließlich lokal auf deinem Gerät gespeichert. Erstelle jederzeit ein Backup oder exportiere deine Daten für Excel.</p>
+          <div class="btn-grid-2">
+            <button type="button" class="secondary-btn" id="exportJsonBtn">Backup (.json)</button>
+            <button type="button" class="secondary-btn" id="exportCsvBtn">Tabelle (.csv)</button>
+            <button type="button" class="secondary-btn" id="importJsonBtn">Backup laden</button>
+            <button type="button" class="secondary-btn" id="settingsDemoBtn">Beispieldaten</button>
+          </div>
+          <input type="file" id="importFileInput" accept="application/json,.json" hidden />
+          <button type="button" class="danger-btn" id="clearAllBtn">Alle Einträge löschen</button>
+        </article>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="bottom-nav" aria-label="Hauptnavigation">
+      <button type="button" class="nav-item is-active" data-tab="today" aria-current="page">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M8.5 14.2c1 1.6 2.2 2.3 3.5 2.3s2.5-.7 3.5-2.3"/>
+          <circle cx="9.2" cy="10" r="1" fill="currentColor" stroke="none"/>
+          <circle cx="14.8" cy="10" r="1" fill="currentColor" stroke="none"/>
+        </svg>
+        <span>Heute</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="calendar">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4.5" width="18" height="16.5" rx="3"/>
+          <path d="M16 2.5v4M8 2.5v4M3 9.5h18"/>
+        </svg>
+        <span>Kalender</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="analytics">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 17.5 8.5 12l4 3.5L21 6.5"/>
+          <path d="M16 6.5h5v5"/>
+        </svg>
+        <span>Analyse</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="settings">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        <span>Erinnerung</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Day Edit Bottom Sheet -->
+  <div class="sheet-backdrop" id="daySheetBackdrop" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetDateTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-head">
+        <div>
+          <p class="header-eyebrow">Eintrag bearbeiten</p>
+          <h2 class="sheet-title" id="sheetDateTitle">Datum</h2>
+        </div>
+        <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="Schließen">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="sheet-mood-bar" id="sheetMoodPreview">
+        <span class="sheet-score-pill" id="sheetScorePill">7</span>
+        <div>
+          <strong id="sheetMoodLabel">Gut</strong>
+          <span id="sheetMoodHint">Ein angenehmer Tag mit guten Momenten.</span>
+        </div>
+      </div>
+
+      <div class="scale-picker scale-picker-compact" id="sheetScaleGrid" role="radiogroup" aria-label="Stimmung von 1 bis 10"></div>
+
+      <div class="field-group">
+        <label class="field-label">Einflussfaktoren</label>
+        <div class="tag-cloud" id="sheetTagCloud"></div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="sheetNote">Notiz</label>
+        <textarea id="sheetNote" rows="2" maxlength="500" placeholder="Kurze Erinnerung an diesen Tag…"></textarea>
+      </div>
+
+      <div class="sheet-actions">
+        <button type="button" class="danger-btn-ghost" id="deleteSheetBtn" hidden>Löschen</button>
+        <button type="button" class="primary-btn" id="saveSheetBtn">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
