@@ -58,6 +58,8 @@ let viewMonth = { year: nowDate.getFullYear(), month: nowDate.getMonth() };
 let viewYear = nowDate.getFullYear();
 let analyticsRange = '30d';
 let showMovingAvg = true;
+let chartZoom = 1;
+let chartModalOpen = false;
 
 // Today draft
 const existingToday = state.entries[todayKey];
@@ -131,7 +133,7 @@ const el = {
   calYearTitle: document.getElementById('calYearTitle'),
   yearPixelsGrid: document.getElementById('yearPixelsGrid'),
   // Analytics
-  rangePills: [...document.querySelectorAll('.range-pill')],
+  rangePills: [...document.querySelectorAll('[data-range]')],
   analyticsEmptyCard: document.getElementById('analyticsEmptyCard'),
   analyticsLoadDemoBtn: document.getElementById('analyticsLoadDemoBtn'),
   analyticsContent: document.getElementById('analyticsContent'),
@@ -139,11 +141,20 @@ const el = {
   insightsCard: document.getElementById('insightsCard'),
   insightsList: document.getElementById('insightsList'),
   toggleMovingAvg: document.getElementById('toggleMovingAvg'),
+  expandTrendBtn: document.getElementById('expandTrendBtn'),
   trendChartContainer: document.getElementById('trendChartContainer'),
   distributionChartContainer: document.getElementById('distributionChartContainer'),
   weekdayChartContainer: document.getElementById('weekdayChartContainer'),
   monthlyChartContainer: document.getElementById('monthlyChartContainer'),
   factorsChartContainer: document.getElementById('factorsChartContainer'),
+  // Expanded Chart Modal
+  chartModalBackdrop: document.getElementById('chartModalBackdrop'),
+  closeChartModalBtn: document.getElementById('closeChartModalBtn'),
+  chartModalMeta: document.getElementById('chartModalMeta'),
+  modalRangePills: [...document.querySelectorAll('[data-modal-range]')],
+  zoomBtns: [...document.querySelectorAll('[data-zoom]')],
+  modalToggleMovingAvg: document.getElementById('modalToggleMovingAvg'),
+  expandedTrendChartContainer: document.getElementById('expandedTrendChartContainer'),
   // Settings
   reminderEnabledToggle: document.getElementById('reminderEnabledToggle'),
   reminderTimeInput: document.getElementById('reminderTimeInput'),
@@ -582,6 +593,46 @@ function renderAnalytics() {
   renderWeekdayChart(el.weekdayChartContainer, data.weekdays);
   renderMonthlyChart(el.monthlyChartContainer, data.months);
   renderFactorsChart(el.factorsChartContainer, data.factors);
+
+  if (chartModalOpen) {
+    renderExpandedChart();
+  }
+}
+
+function renderExpandedChart() {
+  const allEntries = getSortedEntries(state);
+  const data = computeAnalytics(allEntries, analyticsRange);
+  el.modalRangePills.forEach((p) => p.classList.toggle('is-active', p.dataset.modalRange === analyticsRange));
+  el.zoomBtns.forEach((b) => b.classList.toggle('is-active', Number(b.dataset.zoom) === chartZoom));
+  el.modalToggleMovingAvg.checked = showMovingAvg;
+
+  if (data.count) {
+    el.chartModalMeta.textContent = `${data.count} ${data.count === 1 ? 'Tag' : 'Tage'} · Ø ${formatNumberDE(data.avg, 1)} · Skala 1–10`;
+  } else {
+    el.chartModalMeta.textContent = 'Keine Einträge in diesem Zeitraum';
+  }
+
+  renderTrendChart(el.expandedTrendChartContainer, data.entries, {
+    showMovingAvg,
+    expanded: true,
+    zoom: chartZoom,
+    onSelectDate: (dateKey) => openDaySheet(dateKey)
+  });
+}
+
+function openChartModal() {
+  chartModalOpen = true;
+  el.chartModalBackdrop.hidden = false;
+  document.body.style.overflow = 'hidden';
+  renderExpandedChart();
+}
+
+function closeChartModal() {
+  chartModalOpen = false;
+  el.chartModalBackdrop.hidden = true;
+  if (el.daySheetBackdrop.hidden) {
+    document.body.style.overflow = '';
+  }
 }
 
 /* ---------- Settings & Reminders View ---------- */
@@ -657,7 +708,9 @@ function openDaySheet(dateKey) {
 
 function closeDaySheet() {
   el.daySheetBackdrop.hidden = true;
-  document.body.style.overflow = '';
+  if (!chartModalOpen) {
+    document.body.style.overflow = '';
+  }
 }
 
 function syncTodayDraftFromState() {
@@ -828,6 +881,38 @@ function bindEvents() {
 
   el.toggleMovingAvg.addEventListener('change', () => {
     showMovingAvg = el.toggleMovingAvg.checked;
+    el.modalToggleMovingAvg.checked = showMovingAvg;
+    renderAnalytics();
+  });
+
+  el.expandTrendBtn.addEventListener('click', () => {
+    vibrate(8);
+    openChartModal();
+  });
+
+  el.closeChartModalBtn.addEventListener('click', closeChartModal);
+  el.chartModalBackdrop.addEventListener('click', (ev) => {
+    if (ev.target === el.chartModalBackdrop) closeChartModal();
+  });
+
+  el.modalRangePills.forEach((pill) => {
+    pill.addEventListener('click', () => {
+      analyticsRange = pill.dataset.modalRange;
+      renderAnalytics();
+    });
+  });
+
+  el.zoomBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      vibrate(6);
+      chartZoom = Number(btn.dataset.zoom) || 1;
+      renderExpandedChart();
+    });
+  });
+
+  el.modalToggleMovingAvg.addEventListener('change', () => {
+    showMovingAvg = el.modalToggleMovingAvg.checked;
+    el.toggleMovingAvg.checked = showMovingAvg;
     renderAnalytics();
   });
 
@@ -956,7 +1041,9 @@ function bindEvents() {
     if (ev.target === el.daySheetBackdrop) closeDaySheet();
   });
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && !el.daySheetBackdrop.hidden) closeDaySheet();
+    if (ev.key !== 'Escape') return;
+    if (!el.daySheetBackdrop.hidden) closeDaySheet();
+    else if (chartModalOpen) closeChartModal();
   });
 
   el.saveSheetBtn.addEventListener('click', () => {
@@ -994,6 +1081,14 @@ function bindEvents() {
     ev.preventDefault();
     deferredInstallPrompt = ev;
     if (activeTab === 'settings') renderSettings();
+  });
+
+  // Re-render expanded chart cleanly on phone rotation / window resize
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    if (!chartModalOpen) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => renderExpandedChart(), 120);
   });
 
   // Re-check reminder when app becomes visible again on mobile

@@ -253,15 +253,36 @@ function buildSmoothPath(points) {
   return d;
 }
 
-export function renderTrendChart(container, entries, { showMovingAvg = true, onSelectDate } = {}) {
+let trendChartUid = 0;
+
+export function renderTrendChart(
+  container,
+  entries,
+  { showMovingAvg = true, onSelectDate, expanded = false, zoom = 1 } = {}
+) {
   if (!entries.length) {
     container.innerHTML = `<p class="chart-empty">Trage mindestens einen Tag ein, um deinen Verlauf zu sehen.</p>`;
     return;
   }
 
-  const width = 520;
-  const height = 220;
-  const pad = { top: 18, right: 16, bottom: 32, left: 32 };
+  trendChartUid += 1;
+  const gradId = `moodAreaGrad-${trendChartUid}`;
+  const safeZoom = Math.max(1, Math.min(4, Number(zoom) || 1));
+
+  const measuredW = Math.round(container.clientWidth || 0);
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 760;
+  const isCompactLandscape = expanded && vh < 520;
+  const baseWidth = expanded
+    ? Math.max(292, Math.min(950, (measuredW || 360) - 28))
+    : 480;
+  const width = Math.round(baseWidth * safeZoom);
+  const height = expanded
+    ? (isCompactLandscape ? Math.max(210, Math.round(vh * 0.56)) : Math.max(360, Math.min(500, Math.round(vh * 0.52))))
+    : 256;
+  const useStickyY = expanded;
+  const pad = expanded
+    ? { top: 20, right: 16, bottom: 36, left: 10 }
+    : { top: 18, right: 16, bottom: 32, left: 32 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -292,30 +313,55 @@ export function renderTrendChart(container, entries, { showMovingAvg = true, onS
     : '';
   const maPath = showMovingAvg && points.length >= 3 ? buildSmoothPath(maPoints) : '';
 
-  // Y-axis guide lines at 2, 5, 8, 10
-  const yTicks = [10, 8, 5, 2];
+  // Y-axis guide lines: every level 1-10 in expanded view, compact ticks inline
+  const yTicks = expanded ? [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] : [10, 8, 5, 2];
   const gridHtml = yTicks.map((t) => {
     const y = yFor(t).toFixed(1);
+    const isMajor = !expanded || t === 10 || t === 5 || t === 1;
+    const inlineLabel = useStickyY
+      ? ''
+      : `<text x="${pad.left - 9}" y="${Number(y) + 4}" text-anchor="end" class="chart-axis-label">${t}</text>`;
     return `
-      <line x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" class="chart-grid-line" />
-      <text x="${pad.left - 8}" y="${Number(y) + 4}" text-anchor="end" class="chart-axis-label">${t}</text>
+      <line x1="${pad.left}" y1="${y}" x2="${width - pad.right}" y2="${y}" class="chart-grid-line ${isMajor ? 'is-major' : ''}" />
+      ${inlineLabel}
     `;
   }).join('');
 
-  // X-axis labels (up to 5 evenly spaced)
-  const labelIndices = new Set([0, entries.length - 1]);
-  if (entries.length > 4) {
-    labelIndices.add(Math.floor(entries.length * 0.33));
-    labelIndices.add(Math.floor(entries.length * 0.66));
-  } else if (entries.length === 3) {
-    labelIndices.add(1);
+  const stickyYHtml = useStickyY
+    ? `<svg viewBox="0 0 28 ${height}" width="28" height="${height}" class="trend-y-rail" aria-hidden="true">
+        ${yTicks.map((t) => `<text x="22" y="${(yFor(t) + 4).toFixed(1)}" text-anchor="end" class="chart-axis-label is-lg">${t}</text>`).join('')}
+      </svg>`
+    : '';
+
+  // X-axis labels with guaranteed pixel clearance so dates never collide
+  const minLabelGap = expanded ? 76 : 74;
+  const maxLabels = Math.max(2, Math.floor(plotW / minLabelGap) + 1);
+  const chosenIndices = [0];
+  if (entries.length > 1) {
+    const lastIdx = entries.length - 1;
+    const lastX = xFor(lastIdx);
+    const stepCount = Math.min(lastIdx, Math.max(1, maxLabels - 1));
+    let prevX = xFor(0);
+    for (let s = 1; s < stepCount; s += 1) {
+      const idx = Math.round((s / stepCount) * lastIdx);
+      const px = xFor(idx);
+      if (idx > 0 && idx < lastIdx && px - prevX >= minLabelGap * 0.85 && lastX - px >= minLabelGap * 0.85) {
+        chosenIndices.push(idx);
+        prevX = px;
+      }
+    }
+    chosenIndices.push(lastIdx);
   }
-  const xLabelsHtml = [...labelIndices].sort((a, b) => a - b).map((idx) => {
+  const xLabelsHtml = chosenIndices.map((idx) => {
     const anchor = idx === 0 ? 'start' : idx === entries.length - 1 ? 'end' : 'middle';
-    return `<text x="${xFor(idx).toFixed(1)}" y="${height - 8}" text-anchor="${anchor}" class="chart-axis-label">${formatShortDateDE(entries[idx].date)}</text>`;
+    return `<text x="${xFor(idx).toFixed(1)}" y="${height - 10}" text-anchor="${anchor}" class="chart-axis-label ${expanded ? 'is-lg' : ''}">${formatShortDateDE(entries[idx].date)}</text>`;
   }).join('');
 
-  const dotRadius = entries.length > 35 ? 2.8 : entries.length > 16 ? 3.8 : 4.8;
+  const dotRadius = expanded
+    ? (entries.length / safeZoom > 45 ? 4 : 5.4)
+    : (entries.length > 35 ? 3 : entries.length > 16 ? 4 : 5);
+  const strokeWidth = expanded ? 2.8 : 2.4;
+
   const dotsHtml = points.map((p, i) => `
     <circle
       cx="${p.x.toFixed(1)}"
@@ -323,58 +369,68 @@ export function renderTrendChart(container, entries, { showMovingAvg = true, onS
       r="${dotRadius}"
       fill="${p.mood.color}"
       stroke="var(--surface-card)"
-      stroke-width="1.8"
+      stroke-width="${expanded ? 2.1 : 1.8}"
       class="chart-dot"
       data-index="${i}"
     />
   `).join('');
 
+  const svgStyle = expanded
+    ? (safeZoom > 1 ? `style="width:${width}px;height:${height}px"` : `style="width:100%;height:${height}px"`)
+    : '';
+
   container.innerHTML = `
-    <div class="trend-chart-wrap">
-      <div class="chart-tooltip" id="trendTooltip" aria-live="polite" hidden></div>
-      <svg viewBox="0 0 ${width} ${height}" class="trend-svg" role="img" aria-label="Stimmungsverlauf über den ausgewählten Zeitraum">
-        <defs>
-          <linearGradient id="moodAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#4C9A77" stop-opacity="0.28"/>
-            <stop offset="55%" stop-color="#D8A647" stop-opacity="0.11"/>
-            <stop offset="100%" stop-color="#CC6646" stop-opacity="0.01"/>
-          </linearGradient>
-        </defs>
-        ${gridHtml}
-        ${xLabelsHtml}
-        ${areaPath ? `<path d="${areaPath}" fill="url(#moodAreaGrad)" />` : ''}
-        <path d="${linePath}" fill="none" stroke="var(--chart-line)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-        ${maPath ? `<path d="${maPath}" fill="none" stroke="var(--accent-warm)" stroke-width="2" stroke-dasharray="5 4" stroke-linecap="round" opacity="0.9" />` : ''}
-        <line id="trendCrosshair" x1="0" y1="${pad.top}" x2="0" y2="${pad.top + plotH}" class="chart-crosshair" hidden />
-        ${dotsHtml}
-        <rect x="${pad.left}" y="${pad.top}" width="${plotW}" height="${plotH}" fill="transparent" class="chart-hit-area" />
-      </svg>
+    <div class="trend-chart-wrap ${expanded ? 'is-expanded' : ''}">
+      <div class="chart-tooltip" aria-live="polite" hidden></div>
+      <div class="trend-plot-row">
+        ${stickyYHtml}
+        <div class="trend-scroll ${expanded && safeZoom > 1 ? 'is-zoomed' : ''}">
+          <svg viewBox="0 0 ${width} ${height}" ${svgStyle} class="trend-svg ${expanded ? 'is-expanded' : ''}" role="img" aria-label="Stimmungsverlauf über den ausgewählten Zeitraum">
+            <defs>
+              <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#4C9A77" stop-opacity="0.28"/>
+                <stop offset="55%" stop-color="#D8A647" stop-opacity="0.11"/>
+                <stop offset="100%" stop-color="#CC6646" stop-opacity="0.01"/>
+              </linearGradient>
+            </defs>
+            ${gridHtml}
+            ${xLabelsHtml}
+            ${areaPath ? `<path d="${areaPath}" fill="url(#${gradId})" />` : ''}
+            <path d="${linePath}" fill="none" stroke="var(--chart-line)" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />
+            ${maPath ? `<path d="${maPath}" fill="none" stroke="var(--accent-warm)" stroke-width="${expanded ? 2.4 : 2}" stroke-dasharray="6 4" stroke-linecap="round" opacity="0.92" />` : ''}
+            <line x1="0" y1="${pad.top}" x2="0" y2="${pad.top + plotH}" class="chart-crosshair" hidden />
+            ${dotsHtml}
+            <rect x="${pad.left}" y="${pad.top}" width="${plotW}" height="${plotH}" fill="transparent" class="chart-hit-area" />
+          </svg>
+        </div>
+      </div>
+      ${expanded && safeZoom > 1 ? '<p class="zoom-pan-hint">Nach links oder rechts wischen, um den gesamten Verlauf zu erkunden</p>' : ''}
     </div>
   `;
 
   const svg = container.querySelector('.trend-svg');
-  const tooltip = container.querySelector('#trendTooltip');
-  const crosshair = container.querySelector('#trendCrosshair');
+  const scrollWrap = container.querySelector('.trend-scroll');
+  const tooltip = container.querySelector('.chart-tooltip');
+  const crosshair = container.querySelector('.chart-crosshair');
   const dots = [...container.querySelectorAll('.chart-dot')];
-  let activeIndex = -1;
+  const noteLimit = expanded ? 180 : 68;
 
   const showPoint = (idx) => {
     const p = points[idx];
     if (!p) return;
-    activeIndex = idx;
     crosshair.setAttribute('x1', p.x.toFixed(1));
     crosshair.setAttribute('x2', p.x.toFixed(1));
     crosshair.hidden = false;
 
     dots.forEach((d, i) => {
-      d.setAttribute('r', i === idx ? String(dotRadius + 2.4) : String(dotRadius));
+      d.setAttribute('r', i === idx ? String(dotRadius + 2.5) : String(dotRadius));
     });
 
     const tagsStr = (p.entry.tags || []).length
-      ? `<span class="tt-tags">${p.entry.tags.slice(0, 3).map((t) => escapeHtml(t)).join(' · ')}</span>`
+      ? `<span class="tt-tags">${p.entry.tags.slice(0, expanded ? 6 : 3).map((t) => escapeHtml(t)).join(' · ')}</span>`
       : '';
     const noteStr = p.entry.note
-      ? `<span class="tt-note">„${escapeHtml(p.entry.note.slice(0, 68))}${p.entry.note.length > 68 ? '…' : ''}“</span>`
+      ? `<span class="tt-note">„${escapeHtml(p.entry.note.slice(0, noteLimit))}${p.entry.note.length > noteLimit ? '…' : ''}“</span>`
       : '';
 
     tooltip.innerHTML = `
@@ -409,7 +465,9 @@ export function renderTrendChart(container, entries, { showMovingAvg = true, onS
   };
 
   svg.addEventListener('pointermove', (ev) => {
-    showPoint(findNearest(ev.clientX));
+    if (ev.pointerType === 'mouse') {
+      showPoint(findNearest(ev.clientX));
+    }
   });
   svg.addEventListener('pointerdown', (ev) => {
     showPoint(findNearest(ev.clientX));
@@ -418,6 +476,13 @@ export function renderTrendChart(container, entries, { showMovingAvg = true, onS
     crosshair.hidden = true;
     dots.forEach((d) => d.setAttribute('r', String(dotRadius)));
   });
+
+  // Scroll to most recent entries when zoomed in
+  if (expanded && safeZoom > 1 && scrollWrap) {
+    requestAnimationFrame(() => {
+      scrollWrap.scrollLeft = scrollWrap.scrollWidth;
+    });
+  }
 
   // Pre-highlight the most recent entry in tooltip so mobile users immediately see rich detail
   showPoint(points.length - 1);

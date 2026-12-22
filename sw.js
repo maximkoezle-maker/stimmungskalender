@@ -1,4 +1,4 @@
-const CACHE_NAME = 'stimmungskalender-v1';
+const CACHE_NAME = 'stimmungskalender-v2';
 const ASSETS = [
   './',
   './index.html',
