@@ -60,6 +60,7 @@ let analyticsRange = '30d';
 let showMovingAvg = true;
 let chartZoom = 1;
 let chartModalOpen = false;
+let chartRotated = false;
 
 // Today draft
 const existingToday = state.entries[todayKey];
@@ -142,6 +143,7 @@ const el = {
   insightsList: document.getElementById('insightsList'),
   toggleMovingAvg: document.getElementById('toggleMovingAvg'),
   expandTrendBtn: document.getElementById('expandTrendBtn'),
+  landscapeTrendBtn: document.getElementById('landscapeTrendBtn'),
   trendChartContainer: document.getElementById('trendChartContainer'),
   distributionChartContainer: document.getElementById('distributionChartContainer'),
   weekdayChartContainer: document.getElementById('weekdayChartContainer'),
@@ -149,6 +151,9 @@ const el = {
   factorsChartContainer: document.getElementById('factorsChartContainer'),
   // Expanded Chart Modal
   chartModalBackdrop: document.getElementById('chartModalBackdrop'),
+  chartModal: document.getElementById('chartModal'),
+  rotateChartBtn: document.getElementById('rotateChartBtn'),
+  rotateChartBtnText: document.getElementById('rotateChartBtnText'),
   closeChartModalBtn: document.getElementById('closeChartModalBtn'),
   chartModalMeta: document.getElementById('chartModalMeta'),
   modalRangePills: [...document.querySelectorAll('[data-modal-range]')],
@@ -599,7 +604,19 @@ function renderAnalytics() {
   }
 }
 
+function syncChartRotationUI() {
+  const isNativeLandscape = window.innerWidth > window.innerHeight;
+  if (isNativeLandscape && chartRotated) {
+    chartRotated = false;
+  }
+  el.chartModal.classList.toggle('is-rotated', chartRotated);
+  el.rotateChartBtn.hidden = isNativeLandscape;
+  el.rotateChartBtnText.textContent = chartRotated ? 'Hochformat' : 'Querformat';
+  el.rotateChartBtn.setAttribute('aria-pressed', String(chartRotated));
+}
+
 function renderExpandedChart() {
+  syncChartRotationUI();
   const allEntries = getSortedEntries(state);
   const data = computeAnalytics(allEntries, analyticsRange);
   el.modalRangePills.forEach((p) => p.classList.toggle('is-active', p.dataset.modalRange === analyticsRange));
@@ -616,19 +633,25 @@ function renderExpandedChart() {
     showMovingAvg,
     expanded: true,
     zoom: chartZoom,
+    rotated: chartRotated,
     onSelectDate: (dateKey) => openDaySheet(dateKey)
   });
 }
 
-function openChartModal() {
+function openChartModal({ rotated = false } = {}) {
   chartModalOpen = true;
+  chartRotated = Boolean(rotated) && window.innerHeight >= window.innerWidth;
   el.chartModalBackdrop.hidden = false;
   document.body.style.overflow = 'hidden';
-  renderExpandedChart();
+  // Render after layout applies rotated modal box dimensions so container.clientWidth is exact
+  syncChartRotationUI();
+  requestAnimationFrame(() => renderExpandedChart());
 }
 
 function closeChartModal() {
   chartModalOpen = false;
+  chartRotated = false;
+  el.chartModal.classList.remove('is-rotated');
   el.chartModalBackdrop.hidden = true;
   if (el.daySheetBackdrop.hidden) {
     document.body.style.overflow = '';
@@ -887,7 +910,19 @@ function bindEvents() {
 
   el.expandTrendBtn.addEventListener('click', () => {
     vibrate(8);
-    openChartModal();
+    openChartModal({ rotated: false });
+  });
+
+  el.landscapeTrendBtn.addEventListener('click', () => {
+    vibrate(8);
+    openChartModal({ rotated: true });
+  });
+
+  el.rotateChartBtn.addEventListener('click', () => {
+    vibrate(8);
+    chartRotated = !chartRotated;
+    syncChartRotationUI();
+    requestAnimationFrame(() => renderExpandedChart());
   });
 
   el.closeChartModalBtn.addEventListener('click', closeChartModal);

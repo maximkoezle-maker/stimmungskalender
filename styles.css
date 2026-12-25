@@ -1675,7 +1675,7 @@ textarea:focus,
   animation: slideUp 0.2s ease;
 }
 
-@media (min-width: 680px) {
+@media (min-width: 680px) and (min-height: 541px) {
   .chart-modal-backdrop {
     padding: 20px;
   }
@@ -1695,6 +1695,13 @@ textarea:focus,
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+}
+
+.chart-modal-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .chart-modal-title {
@@ -1760,35 +1767,170 @@ textarea:focus,
 
 .chart-modal-body {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
+}
+
+/* Manual 90° Horizontal / Landscape Mode (works even with phone rotation lock enabled) */
+.chart-modal.is-rotated {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 100dvh;
+  height: 100dvw;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  border: none;
+  transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center center;
+  padding: 8px calc(env(safe-area-inset-bottom, 0px) + 18px) 8px calc(env(safe-area-inset-top, 0px) + 18px);
+  gap: 6px;
+  animation: none;
+  overflow: hidden;
+}
+
+.chart-modal.is-rotated .chart-modal-head {
+  align-items: center;
+}
+
+.chart-modal.is-rotated .chart-modal-title {
+  font-size: 20px;
+}
+
+.chart-modal.is-rotated .card-sub {
+  font-size: 11px;
+  margin-top: 0;
+}
+
+.chart-modal.is-rotated .chart-modal-controls {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.chart-modal.is-rotated .modal-range-pills {
+  width: 296px;
+  flex-shrink: 0;
+}
+
+.chart-modal.is-rotated .range-pill {
+  padding: 5px 4px;
+  font-size: 11.5px;
+}
+
+.chart-modal.is-rotated .chart-tooltip {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+  font-size: 12px;
+  min-height: 32px;
+  overflow: hidden;
+}
+
+.chart-modal.is-rotated .tt-top {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.chart-modal.is-rotated .tt-mood-label {
+  margin-left: 0;
+}
+
+.chart-modal.is-rotated .tt-tags,
+.chart-modal.is-rotated .tt-note {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.chart-modal.is-rotated .trend-chart-wrap.is-expanded {
+  gap: 6px;
+}
+
+.chart-modal.is-rotated .trend-svg.is-expanded {
+  min-height: 0;
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
   .chart-modal {
-    gap: 8px;
-    padding: 10px 16px 12px;
+    gap: 6px;
+    padding: 8px calc(env(safe-area-inset-right, 0px) + 16px) 8px calc(env(safe-area-inset-left, 0px) + 16px);
+    overflow: hidden;
+  }
+
+  .chart-modal-head {
+    align-items: center;
   }
 
   .chart-modal-title {
-    font-size: 22px;
+    font-size: 20px;
+  }
+
+  .chart-modal .card-sub {
+    font-size: 11px;
+    margin-top: 0;
   }
 
   .chart-modal-controls {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
+    gap: 8px;
+    flex-wrap: nowrap;
   }
 
   .modal-range-pills {
-    min-width: 240px;
+    width: 265px;
+    flex-shrink: 0;
+  }
+
+  .chart-modal .range-pill {
+    padding: 5px 4px;
+    font-size: 11.5px;
+  }
+
+  .chart-modal .chart-tooltip {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    padding: 5px 10px;
+    font-size: 12px;
+    min-height: 32px;
+    overflow: hidden;
+  }
+
+  .chart-modal .tt-top {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: 6px;
+  }
+
+  .chart-modal .tt-mood-label {
+    margin-left: 0;
+  }
+
+  .chart-modal .tt-tags,
+  .chart-modal .tt-note {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .chart-modal .trend-chart-wrap.is-expanded {
+    gap: 6px;
   }
 
   .trend-svg.is-expanded {
-    min-height: 200px;
-    max-height: 54dvh;
+    min-height: 0;
   }
 }
 

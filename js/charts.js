@@ -258,7 +258,7 @@ let trendChartUid = 0;
 export function renderTrendChart(
   container,
   entries,
-  { showMovingAvg = true, onSelectDate, expanded = false, zoom = 1 } = {}
+  { showMovingAvg = true, onSelectDate, expanded = false, zoom = 1, rotated = false } = {}
 ) {
   if (!entries.length) {
     container.innerHTML = `<p class="chart-empty">Trage mindestens einen Tag ein, um deinen Verlauf zu sehen.</p>`;
@@ -270,14 +270,20 @@ export function renderTrendChart(
   const safeZoom = Math.max(1, Math.min(4, Number(zoom) || 1));
 
   const measuredW = Math.round(container.clientWidth || 0);
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 760;
-  const isCompactLandscape = expanded && vh < 520;
+  const effectiveH = rotated ? vw : vh;
+  const isCompactLandscape = expanded && (rotated || effectiveH < 520);
+  const fallbackW = rotated ? Math.max(480, vh - 44) : 360;
   const baseWidth = expanded
-    ? Math.max(292, Math.min(950, (measuredW || 360) - 28))
+    ? Math.max(292, Math.min(980, (measuredW || fallbackW) - 28))
     : 480;
   const width = Math.round(baseWidth * safeZoom);
+  const panHintReserve = safeZoom > 1 ? 20 : 0;
   const height = expanded
-    ? (isCompactLandscape ? Math.max(210, Math.round(vh * 0.56)) : Math.max(360, Math.min(500, Math.round(vh * 0.52))))
+    ? (isCompactLandscape
+      ? Math.max(165, Math.min(320, Math.round(effectiveH - 166 - panHintReserve)))
+      : Math.max(360, Math.min(500, Math.round(vh * 0.52))))
     : 256;
   const useStickyY = expanded;
   const pad = expanded
@@ -449,9 +455,11 @@ export function renderTrendChart(
     tooltip.hidden = false;
   };
 
-  const findNearest = (clientX) => {
+  const findNearest = (ev) => {
     const rect = svg.getBoundingClientRect();
-    const relX = ((clientX - rect.left) / rect.width) * width;
+    const relX = rotated
+      ? ((ev.clientY - rect.top) / rect.height) * width
+      : ((ev.clientX - rect.left) / rect.width) * width;
     let bestIdx = 0;
     let bestDist = Infinity;
     points.forEach((p, i) => {
@@ -466,11 +474,11 @@ export function renderTrendChart(
 
   svg.addEventListener('pointermove', (ev) => {
     if (ev.pointerType === 'mouse') {
-      showPoint(findNearest(ev.clientX));
+      showPoint(findNearest(ev));
     }
   });
   svg.addEventListener('pointerdown', (ev) => {
-    showPoint(findNearest(ev.clientX));
+    showPoint(findNearest(ev));
   });
   svg.addEventListener('pointerleave', () => {
     crosshair.hidden = true;
